@@ -1,8 +1,8 @@
 import Foundation
 
 // What `/api/flashcard` answers, as the website's own page reads it. The
-// shapes are `deckAnswer()`, `lessonAnswer()`, `songAnswer()` and
-// `talkAnswer()` in `functions/api/flashcard.js` in the website's repository,
+// shapes are `deckAnswer()`, `lessonAnswer()`, `songAnswer()`, `talkAnswer()`
+// and `newsAnswer()` in `functions/api/flashcard.js` in the website's repository,
 // and a field the route may leave out is optional here, so a phone that keeps
 // this build for a year still reads an answer that has grown.
 
@@ -44,7 +44,8 @@ struct Said: Decodable, Hashable {
 }
 
 /// Every answer of the route, whichever it is: the shelf (`decks`, `lessons`,
-/// `songs`, `talks`), or one deck, lesson, song or conversation.
+/// `songs`, `talks`, `news`), or one deck, lesson, song, conversation or
+/// news story.
 struct Answer: Decodable {
     var ready: Bool?
     var user: String?
@@ -57,10 +58,12 @@ struct Answer: Decodable {
     var lessons: [Lesson]?
     var songs: [Song]?
     var talks: [Talk]?
+    var news: [Story]?
     var deck: Deck?
     var lesson: Lesson?
     var song: Song?
     var talk: Talk?
+    var story: Story?
     var error: String?
 }
 
@@ -212,7 +215,7 @@ struct DeckRef: Decodable, Hashable {
     let name: Said?
 }
 
-/// What a word in a song or a conversation means.
+/// What a word in a song, a conversation or a news story means.
 struct Gloss: Decodable, Hashable {
     let base: String?
     let means: Said?
@@ -260,5 +263,32 @@ struct Talk: Decodable, Identifiable, Hashable {
     struct Turn: Decodable, Hashable {
         let who: String?
         let lines: [Said]?
+    }
+}
+
+/// A news story: a newsroom's story, shortened, read a sentence at a time.
+/// On the shelf without its paragraphs, opened with them and with what every
+/// word of it means. Its headline is the newsroom's, in Estonian, and is
+/// never translated; `name` is what it means and `why` what the story is
+/// about. Whose it is is never left out.
+struct Story: Decodable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    let name: Said
+    let why: Said?
+    let added: String?
+    var read: Bool?
+    let source: Source?
+    /// The deck of the story's own words, of the level `news`.
+    let deck: DeckRef?
+    let paras: [[Said]]?
+    let words: [String: Gloss]?
+
+    struct Source: Decodable, Hashable {
+        let name: String
+        let by: String?
+        /// The day it was published, `2026-11-29`.
+        let date: String?
+        let url: String?
     }
 }

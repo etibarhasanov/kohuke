@@ -1,11 +1,12 @@
 import SwiftUI
 import WebKit
 
-// The three things on the shelves that are not turned over: a lesson, which
-// is read; a song, which is listened to; and a conversation, which is
-// followed. Each is one answer of `/api/flashcard?deck=<id>`, whole, and
-// each ends on one button that files it as done — the same `knew` a card
-// gets, under `grammar`, `songs` or `talks`.
+// The four things on the shelves that are not turned over: a lesson, which
+// is read; a song, which is listened to; a conversation, which is followed;
+// and a news story, which is read a sentence at a time. Each is one answer
+// of `/api/flashcard?deck=<id>`, whole, and each ends on one button that
+// files it as done — the same `knew` a card gets, under `grammar`, `songs`,
+// `talks` or `news`.
 
 /// A grammar lesson: prose, headings, tables of forms and example sentences.
 ///
@@ -285,6 +286,119 @@ struct TalkView: View {
             if talk != nil { store.last = .talk(id) }
         }
         .onDisappear { Voice.shared.hush() }
+    }
+}
+
+/// A news story: a newsroom's story, shortened, read a sentence at a time —
+/// `storyCard()` on the website. The headline is the newsroom's, printed as
+/// it was and never translated, with what it means under it; whose it is,
+/// with the way to the whole of it; and what it is about, in the reader's
+/// language. Every word is a press, and what a sentence means waits for the
+/// button beside its speaker, or for Show all: a translation under every
+/// line of something this long is what gets read instead of the Estonian.
+/// Whose it is is said again at the foot, over the story's cards and Read it.
+struct StoryView: View {
+    @Environment(Store.self) private var store
+    let id: String
+
+    @State private var story: Story?
+    @State private var missing = false
+    @State private var all = false
+
+    var body: some View {
+        Group {
+            if let story {
+                Page {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(story.title).font(.title2.weight(.bold)).foregroundStyle(Theme.ink)
+                        Text(store.means(story.name)).foregroundStyle(Theme.muted)
+                    }
+                    if let source = story.source {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(Self.byline(source))
+                                .font(.footnote.monospaced())
+                                .foregroundStyle(Theme.muted)
+                            if let link = source.url.flatMap({ URL(string: $0) }) {
+                                Link(store.t("flashNewsWhole", "The whole story on {who}", ["who": source.name]), destination: link)
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(Theme.accent)
+                            }
+                        }
+                    }
+                    if let why = story.why {
+                        VStack(alignment: .leading, spacing: 4) {
+                            SectionLabel(text: store.t("flashNewsShort", "In short"))
+                            Text(store.means(why)).foregroundStyle(Theme.ink)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.wash, in: RoundedRectangle(cornerRadius: Theme.radius))
+                    }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(store.t("flashNewsTap", "Tap any word for its meaning"))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.muted)
+                        Spacer(minLength: 8)
+                        Button(all ? store.t("flashNewsHide", "Hide all") : store.t("flashNewsShow", "Show all")) {
+                            all.toggle()
+                        }
+                        .font(.footnote.weight(.medium))
+                    }
+
+                    ForEach(Array((story.paras ?? []).enumerated()), id: \.offset) { _, para in
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(Array(para.enumerated()), id: \.offset) { _, line in
+                                GlossLine(line: line, words: story.words, home: story.deck,
+                                          story: true, veiled: true, reveal: all)
+                            }
+                        }
+                        .card()
+                    }
+
+                    if let source = story.source {
+                        Text(store.t("flashNewsCut", "Shortened for learners from the story on {who}.", ["who": source.name]))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    if let deck = story.deck {
+                        NavigationLink(value: Route.deck(deck.id)) {
+                            Label(store.t("flashNewsCards", "The words, as cards"), systemImage: "rectangle.on.rectangle")
+                                .fontWeight(.semibold)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(Theme.wash, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                    FinishButton(title: store.t("flashReadIt", "Read it"),
+                                 doneTitle: store.t("flashRead", "Read"),
+                                 done: store.done(Store.newsDeck, story.id, story.read)) {
+                        await store.finish(Store.newsDeck, story.id)
+                    }
+                }
+            } else {
+                Waiting(missing: missing)
+            }
+        }
+        .navigationTitle(store.t("flashNews", "News"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: API.link(id, lang: store.lang))
+            }
+        }
+        .task {
+            guard story == nil else { return }
+            story = await store.open(id)?.story
+            missing = story == nil
+            if story != nil { store.last = .story(id) }
+        }
+        .onDisappear { Voice.shared.hush() }
+    }
+
+    /// The newsroom, the byline where there is one, and the day, as Estonia
+    /// writes one: names, so never translated — `storySource()` on the site.
+    static func byline(_ source: Story.Source) -> String {
+        let day = (source.date ?? "").split(separator: "-").reversed().joined(separator: ".")
+        return [source.name, source.by ?? "", day].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

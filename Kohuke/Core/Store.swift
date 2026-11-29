@@ -47,6 +47,7 @@ final class Store {
     private(set) var lessons: [Lesson] = []
     private(set) var songs: [Song] = []
     private(set) var talks: [Talk] = []
+    private(set) var news: [Story] = []
     /// How many of the site's words this person knows, which is what the two
     /// stages open on.
     private(set) var words = 0
@@ -152,7 +153,7 @@ final class Store {
         loaded = true
     }
 
-    /// One deck, lesson, song or conversation, whole, asked for when it is
+    /// One deck, lesson, song, conversation or news story, whole, asked for when it is
     /// opened and not before — and not at all where the phone's own copy is
     /// still right: `current()` below. It comes without strings (`ui=` and
     /// nothing after it): the shelf brought them. A 404 is an answer too —
@@ -190,9 +191,9 @@ final class Store {
     ///   in the kept copy as it is answered, so a deck studied on this phone
     ///   still agrees with its row afterwards; one studied on the website
     ///   does not, and is asked for;
-    /// - a lesson, a song or a conversation, with whether it has been read
-    ///   taken from its row, since that is the one thing in it that is
-    ///   somebody's.
+    /// - a lesson, a song, a conversation or a news story, with whether it
+    ///   has been read taken from its row, since that is the one thing in it
+    ///   that is somebody's.
     ///
     /// Never the two gathered decks, which are put together anew each time,
     /// nor a deck somebody wrote, whose words can change on the website
@@ -222,6 +223,10 @@ final class Store {
             answer.talk?.read = row.read
             return answer
         }
+        if answer.story != nil, let row = news.first(where: { $0.id == id }) {
+            answer.story?.read = row.read
+            return answer
+        }
         return nil
     }
 
@@ -233,7 +238,7 @@ final class Store {
     private var shippedNames: [String: Any]?
 
     /// One of the files the website keeps its decks in, `data/decks/<name>.json`:
-    /// a deck, a lesson, a song or a conversation, whole, or the index. They
+    /// a deck, a lesson, a song, a conversation or a news story, whole, or the index. They
     /// are files and not a Function, so asking for one runs nothing on the
     /// site and reads nothing from its database, and an unchanged one is
     /// answered from the phone's own cache after a word with the site.
@@ -265,15 +270,15 @@ final class Store {
         return shippedNames
     }
 
-    /// A deck, a lesson, a song or a conversation put together on the phone
-    /// out of the site's file and what the shelf says of it, in the shape
+    /// A deck, a lesson, a song, a conversation or a story put together on
+    /// the phone out of the site's file and what the shelf says of it, in the shape
     /// the route answers in, where that can be done without asking the
     /// route — which is the only part of opening something that costs the
     /// site a Function and its database. Nothing where it cannot, and then
     /// `open()` asks the route as it always did.
     ///
-    /// A lesson, a song or a conversation always can: the words are the
-    /// file, and whether it was read is on its row. A deck can when the
+    /// A lesson, a song, a conversation or a story always can: the words are
+    /// the file, and whether it was read is on its row. A deck can when the
     /// phone can tell which of its cards are known:
     ///
     /// - none, where its row says none are, which is every deck a stranger
@@ -287,8 +292,8 @@ final class Store {
     /// deck that is not on the shelf are the route's as well.
     ///
     /// What the route does to a file on its way out is done here the same:
-    /// `deckAnswer()`, `lessonAnswer()`, `songAnswer()` and `talkAnswer()` in
-    /// `functions/api/flashcard.js`.
+    /// `deckAnswer()`, `lessonAnswer()`, `songAnswer()`, `talkAnswer()` and
+    /// `newsAnswer()` in `functions/api/flashcard.js`.
     private func fromFiles(_ id: String, _ file: String) async -> Answer? {
         guard loaded, !offline else { return nil }
         var made: [String: Any]
@@ -336,6 +341,13 @@ final class Store {
                   var talk = await pointed(written) else { return nil }
             talk["read"] = row.read ?? false
             made = ["talk": talk]
+        } else if let row = news.first(where: { $0.id == id }) {
+            // `newsAnswer()`: the file whole, every deck it points at named,
+            // and whether it was read off its row.
+            guard let written = await siteFile(id), written["paras"] != nil,
+                  var story = await pointed(written) else { return nil }
+            story["read"] = row.read ?? false
+            made = ["story": story]
         } else {
             return nil
         }
@@ -346,8 +358,9 @@ final class Store {
         return answer
     }
 
-    /// A song or a conversation with every deck it points at named: its own
-    /// deck of words, and the deck each of its words is taught in.
+    /// A song, a conversation or a news story with every deck it points at
+    /// named: its own deck of words, and the deck each of its words is
+    /// taught in.
     private func pointed(_ one: [String: Any]) async -> [String: Any]? {
         var words = one["words"] as? [String: [String: Any]] ?? [:]
         var ids = Set(words.values.compactMap { $0["deck"] as? String })
@@ -405,6 +418,7 @@ final class Store {
             lessons = answer.lessons ?? []
             songs = answer.songs ?? []
             talks = answer.talks ?? []
+            news = answer.news ?? []
         }
         return answer
     }
@@ -417,11 +431,13 @@ final class Store {
 
     // MARK: Answering
 
-    /// The deck ids a lesson read, a song heard and a conversation read are
-    /// filed under: `GRAMMAR_DECK`, `SONG_DECK` and `TALK_DECK` in the route.
+    /// The deck ids a lesson read, a song heard and a conversation or a news
+    /// story read are filed under: `GRAMMAR_DECK`, `SONG_DECK`, `TALK_DECK`
+    /// and `NEWS_DECK` in the route.
     static let grammarDeck = "grammar"
     static let songDeck = "songs"
     static let talkDeck = "talks"
+    static let newsDeck = "news"
 
     /// How many words a phone may answer signed out: `FREE_WORDS` on the site.
     static let freeWords = 5
@@ -441,11 +457,12 @@ final class Store {
     /// which a screen cannot watch, so the screens that read them watch this.
     private var stamp = 0
 
-    /// How many cards, as opposed to lessons, songs and conversations, the
-    /// phone has answered signed out. Reading and listening spend nothing.
+    /// How many cards, as opposed to lessons, songs, conversations and
+    /// stories, the phone has answered signed out. Reading and listening
+    /// spend nothing.
     private var answered: Int {
         kept.keys.filter { key in
-            ![Self.grammarDeck, Self.songDeck, Self.talkDeck].contains { key.hasPrefix($0 + "/") }
+            ![Self.grammarDeck, Self.songDeck, Self.talkDeck, Self.newsDeck].contains { key.hasPrefix($0 + "/") }
         }.count
     }
 
@@ -477,8 +494,8 @@ final class Store {
         Task { await send() }
     }
 
-    /// A lesson read, a song heard or a conversation read: the same answer a
-    /// card gets, filed under one of the three ids above. This one waits for
+    /// A lesson read, a song heard or a conversation or a story read: the same
+    /// answer a card gets, filed under one of the four ids above. This one waits for
     /// the write, because the shelf is asked for again straight after and
     /// should come back saying Read.
     func finish(_ shelf: String, _ id: String) async {
@@ -662,8 +679,8 @@ final class Store {
         return Date().timeIntervalSince(day) < 14 * 86400
     }
 
-    /// What this phone last had open — a deck, a lesson, a song or a
-    /// conversation — as `deck:food`, `song:naera-naera`. The phone's and not
+    /// What this phone last had open — a deck, a lesson, a song, a
+    /// conversation or a story — as `deck:food`, `song:naera-naera`. The phone's and not
     /// the account's, the way the website keeps `ttb.flash.last` in the
     /// browser: a phone closed on one deck and a laptop closed on another
     /// were closed in two places.
@@ -677,6 +694,7 @@ final class Store {
             case "lesson": return .lesson(bits[1])
             case "song": return .song(bits[1])
             case "talk": return .talk(bits[1])
+            case "story": return .story(bits[1])
             default: return .deck(bits[1])
             }
         }
@@ -687,6 +705,7 @@ final class Store {
                 case .lesson(let id): return "lesson:" + id
                 case .song(let id): return "song:" + id
                 case .talk(let id): return "talk:" + id
+                case .story(let id): return "story:" + id
                 }
             }
             UserDefaults.standard.set(said, forKey: "last")

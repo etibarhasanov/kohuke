@@ -61,9 +61,15 @@ Five tabs.
   it means under it. Any word can be pressed for what it means, its
   dictionary form, and which deck teaches it. Each song is followed by the
   deck of its own words.
-- **Conversations.** Sheets from a language course: a question and the turns
-  that answer it, a sentence at a time, translated, every word pressable and
-  every sentence spoken.
+- **Conversations**, and over them the **News**. Sheets from a language
+  course: a question and the turns that answer it, a sentence at a time,
+  translated, every word pressable and every sentence spoken. Above them,
+  where the website has any, stories from an Estonian newsroom, shortened:
+  the headline as it was printed, what it means, whose it is with a link to
+  the whole, and what it is about; every word pressable, and what a sentence
+  means behind the button beside its speaker — EN, RU, AZ — or all at once
+  with **Show all**. Each story is followed by the deck of its own words.
+  They share the tab because a sixth would fold under iOS's More, with Me.
 - **Share**, at the top of any deck, lesson, song or conversation the site
   ships, sends its address on the website, so whoever gets it can open it in
   a browser without the app.
@@ -113,10 +119,10 @@ cannot be updated in a day, and they are listed in the website repository's
 
 | | |
 |---|---|
-| `GET /api/flashcard?lang=&ui=<prefixes>` | the shelf: decks, lessons, songs, conversations, how many words are known, who is asking, and the strings the app prints (`ui`, only the keys starting with `Store.uiPrefixes`) |
-| `GET /api/flashcard?lang=&deck=<id>&ui=` | one deck with its cards, or one lesson, song or conversation, whole, and no strings |
+| `GET /api/flashcard?lang=&ui=<prefixes>` | the shelf: decks, lessons, songs, conversations, news, how many words are known, who is asking, and the strings the app prints (`ui`, only the keys starting with `Store.uiPrefixes`) |
+| `GET /api/flashcard?lang=&deck=<id>&ui=` | one deck with its cards, or one lesson, song, conversation or news story, whole, and no strings |
 | `POST /api/flashcard` | `knew`, `again`, `reset`, `report`, and for a deck of your own `deck`, `rename`, `drop`, `card`, `editcard`, `uncard` |
-| `GET /data/decks/<id>.json` | one deck, lesson, song or conversation as the website keeps it: a file, which runs no Function and reads no database |
+| `GET /data/decks/<id>.json` | one deck, lesson, song, conversation or news story as the website keeps it: a file, which runs no Function and reads no database |
 | `GET /data/decks/index.json` | the name of every deck, asked for only when a song or a conversation names one that is not on the shelf |
 | `GET /api/say?take=&text=` | the Estonian voice, as a WAV |
 | `GET /api/account` | who the session is, and `appGoogle` / `appApple` |
@@ -147,7 +153,7 @@ site keeps every deck, lesson, song and conversation as a file of its own
 under `data/decks/`, which its Functions read; a file costs the site
 nothing to hand over, and an unchanged one is a 304. So where the phone has
 to fetch one, it fetches the file and puts the answer together itself
-(`Store.fromFiles()`): a lesson, a song or a conversation always, with
+(`Store.fromFiles()`): a lesson, a song, a conversation or a story always, with
 whether it was read taken from the shelf; a deck where the shelf says none
 of its cards are known, or all of them, or as many as the phone's last copy
 has. Only a deck somebody has answered cards in somewhere else — the
@@ -155,7 +161,7 @@ website, another phone — still goes to `/api/flashcard`, because only the
 database knows which cards. Anything that goes wrong with a file falls back
 to the route. What the route does to a file on its way out is repeated in
 `fromFiles()`, and a change to `deckAnswer()`, `lessonAnswer()`,
-`songAnswer()` or `talkAnswer()` on the website is a change there too. The strings come
+`songAnswer()`, `talkAnswer()` or `newsAnswer()` on the website is a change there too. The strings come
 with the shelf and only the ones the app prints, two hundred of the site's
 twelve hundred — `?ui=` on the route, whose list of key prefixes is
 `Store.uiPrefixes` — and a deck comes with none. That made the shelf a third
@@ -172,8 +178,8 @@ how far off it is where it has not, which the app knows from `gates`. The
 heading is the site's string under `flashLevel` and the level — `flashLevelFar`
 for a level `far` — so a new stage needs that key in the site's `data/ui.json`;
 without it the decks are listed under no heading, as the website's own page
-lists a deck in no stage it knows. `case` and `song` stay the two levels that
-are not stages. A kind of piece in a lesson that this build does not know is
+lists a deck in no stage it knows. `case`, `song` and `news` stay the levels
+that are not stages: a news story's deck stands under the story. A kind of piece in a lesson that this build does not know is
 drawn as prose where it holds words keyed by language (`Block.other`), and
 passed over where it holds anything else. A new tab, or a new kind of thing to
 open, still needs a new build.
@@ -199,10 +205,10 @@ Kohuke/
             Voice.swift         the speaker
             Disk.swift          what is kept between launches
   Models/   Flash.swift         the shapes /api/flashcard answers in
-  Views/    Shelves.swift       the four shelves
+  Views/    Shelves.swift       the four shelves, the news on the last
             RunView.swift       a deck, one card at a time
             DeckEditor.swift    the words of a deck of your own
-            Reading.swift       a lesson, a song, a conversation
+            Reading.swift       a lesson, a song, a conversation, a story
             MeTab.swift         the account, the language, the colour
             SignInView.swift    the sign-in sheet
             Pieces.swift        rows, the speaker, a line of pressable words
