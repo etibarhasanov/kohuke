@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// A screen that can be pushed onto a tab's stack. All four open at the same
+/// A screen that can be pushed onto a tab's stack. All five open at the same
 /// kind of address on the website — `?deck=<id>` — and from the same route.
 enum Route: Hashable {
     case deck(String)
     case lesson(String)
     case song(String)
     case talk(String)
+    case story(String)
 }
 
 /// Pushes a screen onto the tab's stack from anywhere inside it, for the
@@ -24,7 +25,7 @@ extension EnvironmentValues {
 }
 
 /// One tab: a titled, scrolling page on the paper, with a stack of its own
-/// that the four kinds of screen are pushed onto.
+/// that the five kinds of screen are pushed onto.
 struct Shelf<Content: View>: View {
     @Environment(Store.self) private var store
     let title: String
@@ -61,6 +62,7 @@ struct Shelf<Content: View>: View {
                 case .lesson(let id): LessonView(id: id)
                 case .song(let id): SongView(id: id)
                 case .talk(let id): TalkView(id: id)
+                case .story(let id): StoryView(id: id)
                 }
             }
         }
@@ -271,7 +273,9 @@ struct Speaker: View {
 
 /// A line of Estonian in which every word can be pressed for what it means,
 /// with what the whole line means under it: a line of a song, a turn of a
-/// conversation.
+/// conversation, a sentence of a news story — where what it means waits for
+/// the button beside the speaker, named by the code of the language it is
+/// in, as the website's `storyLine()` does.
 ///
 /// The words are links inside one piece of text rather than a row of
 /// buttons, so the line wraps as a sentence does. `WORD` is the website's:
@@ -280,15 +284,23 @@ struct GlossLine: View {
     @Environment(Store.self) private var store
     let line: Said
     let words: [String: Gloss]?
-    /// The deck of the song's own words, which a gloss names differently.
+    /// The deck of the song's or the story's own words, which a gloss names
+    /// differently.
     var home: DeckRef?
+    /// Whether the line is a story's, whose own deck is "the story's cards".
+    var story = false
     var bold = false
+    /// Whether what the line means is hidden until the button beside it is
+    /// pressed, and whether Show all has shown every one.
+    var veiled = false
+    var reveal = false
     /// Whether the voice will say it. It says only what the website's
     /// `data/decks/spoken.json` lists, and a line it does not list would be
     /// a speaker that always answers that the voice is not answering.
     var spoken = true
 
     @State private var open: String?
+    @State private var shown = false
 
     private static let word = try! NSRegularExpression(pattern: "[A-Za-z\\u00C0-\\u024F]+")
 
@@ -304,11 +316,25 @@ struct GlossLine: View {
                         return .handled
                     })
                 Spacer(minLength: 0)
+                if veiled {
+                    Button { shown.toggle() } label: {
+                        Text(store.lang.uppercased())
+                            .font(.caption.monospaced().weight(.semibold))
+                            .underline(shown || reveal)
+                            .foregroundStyle(shown || reveal ? Theme.accent : Theme.muted)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(store.t("flashNewsMeaning", "What the sentence means"))
+                }
                 if spoken { Speaker(text: line.et) }
             }
-            Text(store.means(line))
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
+            if !veiled || shown || reveal {
+                Text(store.means(line))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
             if let key = open, let gloss = words?[key] {
                 box(key, gloss)
             }
@@ -357,9 +383,10 @@ struct GlossLine: View {
                 Text(store.means(note)).font(.footnote).foregroundStyle(Theme.ink)
             }
             if let deck = gloss.deck {
-                Text(deck.id == home?.id
-                     ? store.t("flashInSongDeck", "In the song's deck")
-                     : store.t("flashAlsoIn", "Also in {deck}", ["deck": store.means(deck.name)]))
+                Text(deck.id != home?.id
+                     ? store.t("flashAlsoIn", "Also in {deck}", ["deck": store.means(deck.name)])
+                     : story ? store.t("flashInNewsDeck", "In the story's cards")
+                     : store.t("flashInSongDeck", "In the song's deck"))
                     .font(.caption.monospaced())
                     .foregroundStyle(Theme.muted)
             }

@@ -25,6 +25,7 @@ enum LaunchScript {
             case "lesson": return .lesson(bits[1])
             case "song": return .song(bits[1])
             case "talk": return .talk(bits[1])
+            case "story": return .story(bits[1])
             default: return nil
             }
         }
@@ -32,7 +33,7 @@ enum LaunchScript {
 
     /// `-kTurned YES` opens a deck on the back of its first card.
     static var turned: Bool { UserDefaults.standard.bool(forKey: "kTurned") }
-    /// `-kWord <word>` presses that word in a song or a conversation.
+    /// `-kWord <word>` presses that word in a song, a conversation or a story.
     static var word: String? { UserDefaults.standard.string(forKey: "kWord") }
     /// `-kSheet signin` opens the sign-in sheet over the first screen.
     static var sheet: String? { UserDefaults.standard.string(forKey: "kSheet") }

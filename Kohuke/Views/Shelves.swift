@@ -1,9 +1,10 @@
 import SwiftUI
 
 // The four shelves, one to a tab: the words, the grammar, the songs and the
-// conversations. They are the four parts of the website's page — `wordsPart()`,
-// `grammarPart()`, `songsPart()` and `talksPart()` in `assets/flashcard.js` —
-// and each lists what the one answer of `/api/flashcard` gave the store.
+// conversations, with the news on the last of them. They are the parts of the
+// website's page — `wordsPart()`, `grammarPart()`, `songsPart()`,
+// `talksPart()` and `newsPart()` in `assets/flashcard.js` — and each lists
+// what the one answer of `/api/flashcard` gave the store.
 
 /// The decks, under the site's four headings.
 ///
@@ -33,9 +34,9 @@ struct WordsTab: View {
         ("deep", "flashLevelDeep", "Going deeper")
     ]
 
-    /// The two levels that are not stages: a case's deck stands under its
-    /// lesson, and a song's under the song.
-    fileprivate static let elsewhere: Set = ["case", "song"]
+    /// The levels that are not stages: a case's deck stands under its
+    /// lesson, a song's under the song, and a news story's under the story.
+    fileprivate static let elsewhere: Set = ["case", "song", "news"]
 
     /// The stages to draw: the four above, then any the website has added
     /// since this build was made. A phone keeps a build for months, and a
@@ -193,8 +194,8 @@ struct WordsTab: View {
         }
 
         /// Where Start goes, and the line under it. Whatever this phone had
-        /// open last — a deck, a lesson, a song, a conversation — while there
-        /// is still something to do in it; and otherwise the first deck on
+        /// open last — a deck, a lesson, a song, a conversation, a story —
+        /// while there is still something to do in it; and otherwise the first deck on
         /// the shelf with cards waiting or still to learn. Something gone
         /// from the shelf, or behind a stage that has not opened, is passed
         /// over rather than opened on a notice.
@@ -223,6 +224,10 @@ struct WordsTab: View {
             case .talk(let id)?:
                 if let c = store.talks.first(where: { $0.id == id }), !store.done(Store.talkDeck, id, c.read) {
                     return (.talk(id), store.means(c.name) + " · " + store.t("flashTalks", "Conversations"))
+                }
+            case .story(let id)?:
+                if let n = store.news.first(where: { $0.id == id }), !store.done(Store.newsDeck, id, n.read) {
+                    return (.story(id), n.title + " · " + store.t("flashNews", "News"))
                 }
             case nil:
                 break
@@ -321,12 +326,37 @@ struct SongsTab: View {
     private func first(_ id: String) -> Substring { id.prefix { $0 != "-" } }
 }
 
-/// The conversations.
+/// The news, then the conversations: both read a sentence at a time, so they
+/// share a tab rather than make a sixth, which iOS would fold under More
+/// with Me beside it. The news is first because it is the newer — the
+/// website's part after Conversations, `newsPart()` — each story followed by
+/// the deck of its words, as a song is; and it is drawn only where the site
+/// sent some.
 struct TalksTab: View {
     @Environment(Store.self) private var store
 
     var body: some View {
         Shelf(tab: 3, title: store.t("flashTalks", "Conversations")) {
+            if !store.news.isEmpty {
+                Heading(text: store.t("flashNews", "News"))
+                Text(store.t("flashNewsSay", "Estonian news, shortened, read a sentence at a time, with what each sentence means a tap away."))
+                    .foregroundStyle(Theme.muted)
+                Rows {
+                    ForEach(store.news) { story in
+                        let read = store.done(Store.newsDeck, story.id, story.read)
+                        ShelfRow(route: .story(story.id),
+                                 title: story.title,
+                                 subtitle: store.means(story.name) + (story.source.map { " · " + StoryView.byline($0) } ?? ""),
+                                 figure: read ? store.t("flashRead", "Read") : store.t("flashUnread", "Not read yet"),
+                                 done: read,
+                                 fresh: !read && Store.fresh(story.added))
+                        if let deck = store.decks.first(where: { $0.id == story.deck?.id }) {
+                            DeckShelfRow(deck: deck, follows: true)
+                        }
+                    }
+                }
+                Heading(text: store.t("flashTalks", "Conversations"))
+            }
             Text(store.t("flashTalksSay", "Everyday questions, a dinner out and a trip to the shops, in Estonian, with every sentence translated and every word explained."))
                 .foregroundStyle(Theme.muted)
             if store.talks.isEmpty {
